@@ -7,11 +7,10 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "mcp:azure-devops": "mcp-server-azuredevops",
+    "ado": "node .github/skills/azure-devops/scripts/ado.mjs",
     "pw": "playwright-cli"
   },
   "devDependencies": {
-    "@azure-devops/mcp": "2.5.0",
     "@playwright/cli": "0.1.8"
   }
 }

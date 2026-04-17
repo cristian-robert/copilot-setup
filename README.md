@@ -26,37 +26,39 @@ automation framework that:
 │   ├── new-page.prompt.md                     # /new-page <PageName> <url>
 │   ├── discover.prompt.md                     # /discover <target>
 │   └── sync-ado-suite.prompt.md               # /sync-ado-suite <planId> <suiteId>
-└── agents/
-    ├── discovery.agent.md                     # @discovery
-    ├── spec-author.agent.md                   # @spec-author
-    └── test-case-puller.agent.md              # @test-case-puller
-.vscode/
-└── mcp.json                                   # Azure DevOps MCP
-package.json                                    # Pinned devDeps (@playwright/cli, @azure-devops/mcp)
+├── agents/
+│   ├── discovery.agent.md                     # @discovery
+│   ├── spec-author.agent.md                   # @spec-author
+│   └── test-case-puller.agent.md              # @test-case-puller
+└── skills/
+    └── azure-devops/                          # @azure-devops skill (replaces ADO MCP)
+        ├── SKILL.md                           # Copilot/Claude Agent Skill spec
+        ├── scripts/ado.mjs                    # Zero-dep Node CLI → ADO REST API
+        └── references/schemas.md              # Response shapes
+.env.example                                    # Copy to .env.local; fill ADO org/project/PAT
+package.json                                    # Pinned devDeps (@playwright/cli)
 package-lock.json                               # Locked install — committed
 ```
 
 ## Tooling
 
-Everything is pinned in `package.json`. Run `npm install` once after cloning;
-MCP servers and the Playwright CLI are then launched via `npm exec --no-install`
-(refuses to download — uses only what's locked).
+Everything runtime-external is pinned in `package.json`. Run `npm install`
+once after cloning; the Playwright CLI then runs via `npm exec --no-install`.
 
 | Tool | Package | Version | Purpose |
 |---|---|---|---|
 | Playwright CLI | [`@playwright/cli`](https://www.npmjs.com/package/@playwright/cli) | 0.1.8 | Stateful browser daemon driven by the Discovery agent (`open`, `snapshot`, `click`, `fill`, …). `snapshot` returns the accessibility tree — pierces open Shadow DOM. |
-| Azure DevOps MCP | [`@azure-devops/mcp`](https://github.com/microsoft/azure-devops-mcp) | 2.5.0 | `testplan_*`, `wit_*`, `search_workitem` tools. First call triggers Entra ID browser sign-in. |
+| `azure-devops` skill | `.github/skills/azure-devops/` | — | Zero-dep Node 20 CLI wrapping the ADO REST API. Invoked via `npm run ado -- <subcommand>`. Replaces the previous `@azure-devops/mcp` MCP server so this repo works on workstations that disallow MCPs. |
 
-On first use, VS Code will prompt for the ADO **organization** and **default
-project**. PATs are never stored in the repo.
+### Why no MCP servers?
 
-### Why no Playwright MCP?
-
-The Discovery agent uses the **Playwright CLI** directly, not a Playwright MCP
-server. The CLI's `snapshot` command returns the accessibility tree (same data
-an MCP would return) and its stateful daemon model works well with a terminal-
-driven agent. This matches the `playwright-cli` skill conventions used
-elsewhere in our tooling.
+Many workstations block MCP runtimes. To stay portable, this repo uses the
+**Agent Skills** standard ([VS Code docs](https://code.visualstudio.com/docs/copilot/customization/agent-skills))
+— a `SKILL.md` file plus a bundled script — instead of MCP. Copilot and
+Claude both auto-discover `.github/skills/`, so the same skill definition
+works across agents. The Discovery agent drives the pinned `@playwright/cli`
+the same way (terminal, not MCP); its `snapshot` command returns the
+accessibility tree and pierces open Shadow DOM.
 
 ## Typical Flow
 
@@ -117,11 +119,18 @@ playwright.config.ts
 
 ## Getting started from zero
 
-1. `npm install` — installs the pinned Playwright CLI and Azure DevOps MCP.
-2. Open the repo in **VS Code with GitHub Copilot Chat** (recent version — the
-   renamed `*.agent.md` files require it).
-3. When VS Code first evaluates `.vscode/mcp.json`, approve the Azure DevOps
-   server and provide your ADO org + project.
+1. `npm install` — installs the pinned Playwright CLI.
+2. Open the repo in **VS Code with GitHub Copilot Chat** (recent version —
+   Agent Skills and the renamed `*.agent.md` files require it).
+3. Configure the Azure DevOps skill:
+   - `cp .env.example .env.local` (Windows: `copy .env.example .env.local`)
+   - Fill in `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`, and `AZURE_DEVOPS_PAT`.
+     Create the PAT at `https://dev.azure.com/<org>/_usersSettings/tokens`
+     with **Read** scope on Work Items *and* Test Management.
+   - Optionally set `AZURE_DEVOPS_DEFAULT_PLAN_ID` and
+     `AZURE_DEVOPS_DEFAULT_SUITE_ID` so `--plan` / `--suite` flags can be
+     omitted for day-to-day work.
+   - Verify: `npm run ado -- whoami`.
 4. Scaffold a Playwright test project in the repo root (`npx playwright@latest
    install` or add `@playwright/test` — the Copilot config assumes the
    folders `tests/`, `pages/`, `components/`, `fixtures/`; adjust `applyTo`
@@ -131,6 +140,9 @@ playwright.config.ts
 ## Files You Probably Want to .gitignore
 
 ```
+# local env (ADO org/project/PAT for the azure-devops skill)
+.env
+.env.local
 # storage state
 storage/
 # discovery screenshots (keep JSON maps, discard images)
@@ -140,3 +152,5 @@ test-results/
 playwright-report/
 playwright/.cache/
 ```
+
+> All of the above are already in the repo's `.gitignore`.
