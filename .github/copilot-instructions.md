@@ -10,7 +10,7 @@ back to those test cases by ID.
 - **Pattern:** Page Object Model (POM) — see `.github/instructions/pom.instructions.md`
 - **App under test:** Web app that renders **open Shadow DOM** in several components
   (Lit / Stencil / native web components). Selectors must pierce shadow roots.
-- **Test-case management:** Azure DevOps Test Plans (accessed via the `azure-devops` MCP server)
+- **Test-case management:** Azure DevOps Test Plans (accessed via the `azure-devops` **skill** at `.github/skills/azure-devops/` — a zero-dep Node CLI wrapping the ADO REST API; no MCP required)
 - **App discovery:** **Playwright CLI** (`@playwright/cli`, pinned in devDependencies)
   drives the Discovery agent via the integrated terminal. No Playwright MCP — the
   CLI's stateful daemon + `snapshot` (accessibility tree) is what maps shadow-DOM
@@ -65,13 +65,21 @@ playwright.config.ts
 
 ## Tooling
 
-**MCP servers** (configured in `.vscode/mcp.json`):
+**Skills** (local to the repo, loaded via the Agent Skills spec):
 
-- **`azure-devops`** — `@azure-devops/mcp` (pinned). Tools: `testplan_list_test_plans`,
-  `testplan_list_test_suites`, `testplan_list_test_cases`, `testplan_show_test_results_from_build_id`,
-  `wit_get_work_item`, `wit_update_work_item`, `search_workitem`. Used by the
-  test-case-puller agent and the `/new-spec` prompt. First tool call triggers
-  browser-based Entra ID sign-in.
+- **`azure-devops`** (`.github/skills/azure-devops/`) — wraps the ADO REST API
+  with a zero-dep Node 20 CLI. Invoke via `npm run ado -- <subcommand>`.
+  Subcommands: `whoami`, `get-work-item <id>`, `list-test-plans`,
+  `list-test-suites --plan <id>`, `list-test-cases --plan <id> --suite <id>`,
+  `search-workitems "<query>"`, `test-results-from-build <buildId>`. Read-only
+  in v1. Auth via PAT in `.env.local` (`AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`,
+  `AZURE_DEVOPS_PAT`; optional `AZURE_DEVOPS_DEFAULT_PLAN_ID` /
+  `AZURE_DEVOPS_DEFAULT_SUITE_ID`). See
+  `.github/skills/azure-devops/SKILL.md` for full details and
+  `references/schemas.md` for response shapes. Used by the test-case-puller
+  agent and the `/new-spec` / `/sync-ado-suite` prompts. **No MCP server**
+  — everything runs over plain HTTPS from the terminal, which is required
+  on workstations that can't run MCPs.
 
 **Playwright CLI** (`@playwright/cli`, pinned in `devDependencies`):
 

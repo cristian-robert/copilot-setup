@@ -4,13 +4,11 @@ name: new-spec
 argument-hint: '<ado-test-case-id>'
 agent: agent
 tools:
-  - 'azure-devops/*'
   - 'runCommands'
   - 'runInTerminal'
   - 'search/codebase'
   - 'search/usages'
   - 'editFiles'
-  - 'runCommands'
 ---
 
 Generate a new Playwright spec and any required Page Objects from the Azure
@@ -21,7 +19,9 @@ DevOps test case referenced below. Follow the project's POM + traceability rules
 ## Pipeline
 
 1. **Pull the test case.** Hand off to `@test-case-puller` with the ID above.
-   It will write `.ado/cases/TC<id>.brief.md` and identify target pages.
+   It will call the `azure-devops` skill
+   (`npm run ado -- get-work-item ${input:ado-test-case-id}`) and write
+   `.ado/cases/TC${input:ado-test-case-id}.brief.md`, identifying target pages.
 
 2. **Discover selectors.** For each target page that does not already have a
    map under `selectors/`, hand off to `@discovery` to produce one. Pay special
