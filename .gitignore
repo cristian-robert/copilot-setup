@@ -1,0 +1,11 @@
+node_modules/
+npm-debug.log*
+.env
+.env.local
+storage/
+selectors/screenshots/
+test-results/
+playwright-report/
+playwright/.cache/
+.ado/cases/
+.ado/coverage/
